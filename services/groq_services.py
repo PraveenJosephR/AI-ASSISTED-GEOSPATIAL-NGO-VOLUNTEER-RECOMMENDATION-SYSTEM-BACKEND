@@ -33,6 +33,7 @@ def get_groq_response(prompt: str) -> str:
         6. If distance is not mentioned, use "".
         7. Convert relative dates such as today, tomorrow, this weekend,
         next weekend, weekdays, etc. into actual dates.
+        8.Weekend means Saturday to Sunday, weekday is Monday to Friday
         8. Use the current date and time as the reference:
         {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
         9. Use 24-hour time in YYYY-MM-DD HH:MM:SS format.
@@ -48,25 +49,33 @@ def get_groq_response(prompt: str) -> str:
         USER REQUEST:
         {prompt}
         """
-    print(final_prompt)
-    return final_prompt
+    # print(final_prompt)
+    # return final_prompt
 
-    # response = client.chat.completions.create(
-    #     model="openai/gpt-oss-120b",
-    #     messages=[
-    #         {
-    #             "role": "system",
-    #             "content": "You are a helpful assistant."
-    #         },
-    #         {
-    #             "role": "user",
-    #             "content": prompt
-    #         }
-    #     ],
-    #     temperature=0.7
-    # )
+    response = client.chat.completions.create(
+        model="openai/gpt-oss-120b",
+        messages=[
+            {
+                "role": "system",
+                "content": "You extract structured volunteering filters. Return valid JSON only."
+            },
+            {
+                "role": "user",
+                "content": final_prompt
+            }
+        ],
+        temperature=0,
+        response_format={"type": "json_object"}
+    )
 
-    # return response.choices[0].message.content
+    result = response.choices[0].message.content
+
+    # Validate that the response is valid JSON
+    try:
+        parsed_result = json.loads(result)
+        return parsed_result
+    except (json.JSONDecodeError, TypeError):
+        raise ValueError(f"Invalid JSON returned by Groq: {result}")
 
 def get_filter_json():
     now = datetime.now()
