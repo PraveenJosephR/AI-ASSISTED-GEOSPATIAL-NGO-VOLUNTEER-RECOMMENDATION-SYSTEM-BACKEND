@@ -1,14 +1,16 @@
 
 from fastapi import APIRouter, HTTPException
 from services.filter_service import get_filtered_jobs
+from fastapi import Request
 
 router = APIRouter()
 
 
 @router.get("/filter-jobs")
-def get_jobs():
+def get_jobs(request: Request):
     try:
-        result = get_filtered_jobs()
+        filters = dict(request.query_params)
+        result = get_filtered_jobs(filters)
 
         return {
             "success": True,

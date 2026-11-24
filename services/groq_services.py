@@ -39,10 +39,9 @@ def get_groq_response(prompt: str) -> str:
         9. Use 24-hour time in YYYY-MM-DD HH:MM:SS format.
         10. If only a date is provided without a time:
             - start_datetime = 00:00:00 of the start date.
-            - end_date = 23:59:00 of the end date.
-        11. If a time range is provided, use those times.
+            - end_datetime range is provided, use those times.
         12. If only a start time is provided, use it as the start time.
-        13. If no date is provided, use "" for start_datetime and end_date.
+        13. If no date is provided, use "" for start_datetime and end_datetime.
         14. If no time is provided but a date is given, use the full-day range.
         15. Do not invent missing information.
 
@@ -85,12 +84,12 @@ def get_filter_json():
             hour=15, minute=30, second=0, microsecond=0
         ).strftime("%Y-%m-%d %H:%M:%S"),
 
-        "end_date": (now + timedelta(days=3)).replace(
+        "end_datetime": (now + timedelta(days=3)).replace(
             hour=21, minute=0, second=0, microsecond=0
         ).strftime("%Y-%m-%d %H:%M:%S"),
 
-        "max_distance": 5,
-        "work_type": 3
+        "max_distance": "5",
+        "work_type": "3"
     }
 
     return json.dumps(data)
