@@ -3,6 +3,7 @@ from groq import Groq
 from services.filter_service import get_active_work_types
 import json
 from datetime import datetime, timedelta
+from services.filter_service import get_filtered_jobs
 
 load_dotenv()
 
@@ -14,7 +15,7 @@ def get_groq_response(prompt: str) -> str:
 
 
     work_types_text = work_types
-    output_format=get_filter_json()
+    output_format=get_output_json()
     final_prompt = f"""
         Extract volunteering filters from the user's request.
 
@@ -72,11 +73,17 @@ def get_groq_response(prompt: str) -> str:
     # Validate that the response is valid JSON
     try:
         parsed_result = json.loads(result)
-        return parsed_result
+        jobs = get_filtered_jobs(parsed_result)
+
+        return {
+            "filters": parsed_result,
+            "count": len(jobs),
+            "jobs": jobs
+        }
     except (json.JSONDecodeError, TypeError):
         raise ValueError(f"Invalid JSON returned by Groq: {result}")
 
-def get_filter_json():
+def get_output_json():
     now = datetime.now()
 
     data = {

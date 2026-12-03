@@ -27,12 +27,9 @@ ahp_model = ahpy.Compare(
 AHP_WEIGHTS = ahp_model.target_weights
 AHP_CR = ahp_model.consistency_ratio
 
-print("AHP Weights:", AHP_WEIGHTS)
-print("Consistency Ratio:", AHP_CR)
-
 
 # --------------------------------
-# 2. TOPSIS: Rank the jobs
+# 2. TOPSIS: Rank jobs
 # --------------------------------
 
 def recommend_jobs(jobs):
@@ -40,7 +37,8 @@ def recommend_jobs(jobs):
     if not jobs:
         return []
 
-    # Prepare decision matrix
+    criteria = ["Distance", "Priority", "Capacity"]
+
     matrix = []
 
     for job in jobs:
@@ -49,11 +47,17 @@ def recommend_jobs(jobs):
         capacity = float(job["capacity"])
         priority = int(job["priority"])
 
-        # Priority 1 = Emergency (better)
-        # Priority 2 = Normal
+        if not np.isfinite(distance) or distance < 0:
+            raise ValueError("Invalid job distance")
+
+        if not np.isfinite(capacity) or capacity < 0:
+            raise ValueError("Invalid job capacity")
+
         if priority not in (1, 2):
             raise ValueError(f"Invalid priority: {priority}")
 
+        # Priority 1 = Emergency
+        # Priority 2 = Normal
         priority_score = 3 - priority
 
         matrix.append([
@@ -64,16 +68,19 @@ def recommend_jobs(jobs):
 
     matrix = np.array(matrix, dtype=float)
 
-    criteria = ["Distance", "Priority", "Capacity"]
+    # --------------------------------
+    # 3. Remove constant criteria
+    # --------------------------------
 
-    # Remove criteria having identical values
-    # because they cannot differentiate between jobs
     active_indices = [
         i for i in range(len(criteria))
         if np.ptp(matrix[:, i]) > 1e-12
     ]
 
-    # Handle a single job or identical jobs
+    # --------------------------------
+    # 4. Calculate TOPSIS scores
+    # --------------------------------
+
     if len(jobs) == 1 or not active_indices:
 
         scores = np.full(len(jobs), 0.5)
@@ -96,7 +103,6 @@ def recommend_jobs(jobs):
             for i in active_indices
         ]
 
-        # Create decision matrix
         dm = skc.mkdm(
             matrix=active_matrix,
             objectives=objectives,
@@ -108,7 +114,6 @@ def recommend_jobs(jobs):
             criteria=active_criteria
         )
 
-        # TOPSIS pipeline
         topsis_pipeline = mkpipe(
             invert_objectives.NegateMinimize(),
             scalers.VectorScaler(target="matrix"),
@@ -116,29 +121,34 @@ def recommend_jobs(jobs):
             topsis.TOPSIS()
         )
 
-        # Execute TOPSIS
         result = topsis_pipeline.evaluate(dm)
 
-        # Extract similarity scores
         scores = np.asarray(
             result.e_.similarity,
             dtype=float
         )
 
-    # Attach scores to original jobs
+    # --------------------------------
+    # 5. Attach scores and rank
+    # --------------------------------
+
     recommended = []
 
     for job, score in zip(jobs, scores):
 
-        job_result = dict(job)
+        score_100 = round(
+            float(np.clip(score, 0, 1)) * 100,
+            2
+        )
 
-        job_result["topsis_score"] = round(float(score), 4)
+        recommended.append({
+            "id": job["id"],
+            "score": score_100
+        })
 
-        recommended.append(job_result)
-
-    # Sort highest score first
+    # Highest score first
     recommended.sort(
-        key=lambda x: x["topsis_score"],
+        key=lambda x: x["score"],
         reverse=True
     )
 

@@ -3,6 +3,7 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 from app.database import engine
+from services.scoring_service import recommend_jobs
 import geocoder
 
 load_dotenv()
@@ -99,7 +100,12 @@ def get_filtered_jobs(filters: dict):
                 params
             ).mappings().all()
 
-            return [dict(row) for row in rows]
+            jobs = [dict(row) for row in rows]
+
+            # Apply AHP-TOPSIS ranking
+            recommended_jobs = recommend_jobs(jobs)
+
+            return recommended_jobs
 
     except Exception as e:
         raise Exception(f"Database query failed: {str(e)}")
